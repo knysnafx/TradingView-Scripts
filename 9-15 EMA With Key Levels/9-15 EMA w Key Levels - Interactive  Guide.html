@@ -1,0 +1,1489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gold Key Levels + ICT 9 &amp; 15 EMA — Interactive Playbook</title>
+<style>
+  :root {
+    --bg: #f1f3f5;
+    --surface: #ffffff;
+    --canvas-bg: #e5e7eb;
+    --canvas-grid: #d1d5db;
+    --ink: #0f172a;
+    --ink-muted: #475569;
+    --ink-subtle: #64748b;
+    --border: #cbd5e1;
+    --border-soft: #e2e8f0;
+    --yellow-lvl: #eab308;
+    --yellow-dark: #a16207;
+    --yellow-soft: #fef9c3;
+    --bull: #16a34a;
+    --bull-dark: #15803d;
+    --bull-soft: #dcfce7;
+    --bear: #111827;
+    --sl-red: #dc2626;
+    --sl-soft: #fee2e2;
+    --ema9: #9333ea;
+    --ema15: #2563eb;
+    --accent: #0f172a;
+    --radius: 12px;
+    --shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app {
+    max-width: 1380px;
+    margin: 0 auto;
+    padding: 18px 20px 40px;
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 16px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .brand h1 {
+    font-size: 1.35rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .badge-gold {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--yellow-soft);
+    color: var(--yellow-dark);
+    border: 1px solid #fde047;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+
+  .brand p {
+    font-size: 0.86rem;
+    color: var(--ink-muted);
+    margin-top: 2px;
+  }
+
+  .mode-switch {
+    display: inline-flex;
+    background: #e2e8f0;
+    padding: 4px;
+    border-radius: 10px;
+    gap: 4px;
+  }
+
+  .mode-btn {
+    border: none;
+    background: transparent;
+    padding: 8px 15px;
+    border-radius: 7px;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--ink-muted);
+    cursor: pointer;
+    transition: all 0.16s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .mode-btn.active {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.1);
+  }
+
+  .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  /* Main grid */
+  .main-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 16px;
+    align-items: start;
+  }
+
+  @media (max-width: 1060px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+
+  /* Chart panel */
+  .chart-topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px;
+    background: #f8fafc;
+    border-bottom: 1px solid var(--border-soft);
+  }
+
+  .ticker-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.83rem;
+    font-weight: 600;
+  }
+
+  .ticker-sym {
+    font-weight: 800;
+    font-size: 0.92rem;
+    letter-spacing: -0.01em;
+  }
+
+  .ohlc-bar {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.76rem;
+    color: var(--ink-muted);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .layer-toggles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .toggle-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--ink-muted);
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.15s ease;
+  }
+
+  .toggle-chip.on {
+    border-color: var(--ink);
+    color: var(--ink);
+    background: #f1f5f9;
+  }
+
+  .canvas-wrap {
+    position: relative;
+    width: 100%;
+    height: 490px;
+    background: var(--canvas-bg);
+  }
+
+  @media (max-width: 640px) {
+    .canvas-wrap { height: 370px; }
+  }
+
+  canvas#chart {
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: crosshair;
+  }
+
+  .legend-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    padding: 8px 14px;
+    font-size: 0.74rem;
+    color: var(--ink-muted);
+    background: #f8fafc;
+    border-top: 1px solid var(--border-soft);
+  }
+
+  .leg-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+  }
+
+  .swatch-rect { width: 10px; height: 12px; border-radius: 2px; display: inline-block; }
+  .swatch-line { width: 16px; height: 3px; border-radius: 2px; display: inline-block; }
+
+  /* Replay Controls */
+  .replay-bar {
+    padding: 12px 14px 14px;
+    border-top: 1px solid var(--border-soft);
+    background: var(--surface);
+  }
+
+  .step-pills {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+
+  @media (max-width: 720px) {
+    .step-pills { grid-template-columns: repeat(3, 1fr); }
+  }
+
+  .step-pill {
+    border: 1px solid var(--border);
+    background: #f8fafc;
+    border-radius: 8px;
+    padding: 7px 6px;
+    text-align: center;
+    font-size: 0.73rem;
+    font-weight: 700;
+    color: var(--ink-muted);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    line-height: 1.25;
+  }
+
+  .step-pill:hover { border-color: #94a3b8; color: var(--ink); }
+
+  .step-pill.active {
+    background: var(--ink);
+    color: #fff;
+    border-color: var(--ink);
+  }
+
+  .playback-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .btn:hover { background: #f1f5f9; }
+  .btn-primary {
+    background: var(--ink);
+    color: #fff;
+    border-color: var(--ink);
+  }
+  .btn-primary:hover { background: #1e293b; }
+
+  .scrubber {
+    flex: 1;
+    min-width: 140px;
+    accent-color: #0f172a;
+    cursor: pointer;
+  }
+
+  .step-caption {
+    margin-top: 10px;
+    padding: 10px 12px;
+    background: #f8fafc;
+    border-left: 4px solid var(--yellow-lvl);
+    border-radius: 0 8px 8px 0;
+    font-size: 0.84rem;
+    color: var(--ink);
+  }
+
+  .step-caption strong { display: block; margin-bottom: 2px; font-size: 0.88rem; }
+
+  /* Right Sidebar: Simple Trade Setup & Calculator */
+  .side-stack { display: flex; flex-direction: column; gap: 16px; }
+
+  .card-head {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border-soft);
+    background: #f8fafc;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .card-head h2 {
+    font-size: 0.92rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+
+  .card-body { padding: 14px; }
+
+  .readiness-pill {
+    font-size: 0.72rem;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    color: var(--ink-muted);
+  }
+
+  .readiness-pill.ready {
+    background: var(--bull-soft);
+    color: var(--bull-dark);
+  }
+
+  .checklist { display: flex; flex-direction: column; gap: 8px; }
+
+  .chk-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 8px 10px;
+    border: 1px solid var(--border-soft);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.14s ease, border-color 0.14s ease;
+    font-size: 0.8rem;
+  }
+
+  .chk-row:hover { background: #f8fafc; }
+  .chk-row.checked {
+    background: #f0fdf4;
+    border-color: #86efac;
+  }
+
+  .chk-row input {
+    margin-top: 2px;
+    accent-color: var(--bull);
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+  }
+
+  .chk-title { font-weight: 700; display: block; color: var(--ink); }
+  .chk-desc { font-size: 0.74rem; color: var(--ink-muted); }
+
+  /* Risk Calculator */
+  .calc-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .field label {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--ink-muted);
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .field input[type="number"] {
+    width: 100%;
+    padding: 7px 9px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--ink);
+  }
+
+  .rr-sliders { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+
+  .rr-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.76rem;
+    font-weight: 700;
+  }
+
+  .rr-row span:first-child { width: 34px; }
+  .rr-row input[type="range"] { flex: 1; accent-color: var(--bull); cursor: pointer; }
+  .rr-row .rr-val { width: 38px; text-align: right; font-family: ui-monospace, monospace; }
+
+  .plan-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.78rem;
+  }
+
+  .plan-table td {
+    padding: 7px 6px;
+    border-bottom: 1px solid var(--border-soft);
+  }
+
+  .plan-table tr:last-child td { border-bottom: none; }
+
+  .plan-table .mono {
+    text-align: right;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 700;
+  }
+
+  .tag-ent { color: #0f172a; font-weight: 800; }
+  .tag-sl  { color: var(--sl-red); font-weight: 800; }
+  .tag-tp  { color: var(--bull-dark); font-weight: 800; }
+
+  .lot-banner {
+    margin-top: 10px;
+    padding: 9px 11px;
+    border-radius: 8px;
+    background: #0f172a;
+    color: #fff;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.8rem;
+  }
+
+  .lot-banner strong {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #fde047;
+    font-size: 0.96rem;
+  }
+
+  /* Lower Execution Blueprint Cards */
+  .blueprint-grid {
+    margin-top: 16px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+
+  @media (max-width: 960px) {
+    .blueprint-grid { grid-template-columns: 1fr; }
+  }
+
+  .bp-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    box-shadow: var(--shadow);
+  }
+
+  .bp-kicker {
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .bp-card h3 {
+    font-size: 1rem;
+    font-weight: 800;
+    margin-bottom: 8px;
+    letter-spacing: -0.01em;
+  }
+
+  .bp-card ul {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 0.82rem;
+    color: var(--ink-muted);
+  }
+
+  .bp-card li {
+    padding-left: 14px;
+    position: relative;
+  }
+
+  .bp-card li::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    position: absolute;
+    left: 0;
+    top: 7px;
+    background: var(--yellow-lvl);
+  }
+
+  .bp-entry li::before { background: var(--ema9); }
+  .bp-sl li::before    { background: var(--sl-red); }
+  .bp-tp li::before    { background: var(--bull); }
+
+  .tp-split {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-top: 10px;
+  }
+
+  .tp-mini {
+    background: var(--bull-soft);
+    border: 1px solid #86efac;
+    border-radius: 8px;
+    padding: 7px 6px;
+    text-align: center;
+    font-size: 0.72rem;
+  }
+
+  .tp-mini strong {
+    display: block;
+    color: var(--bull-dark);
+    font-size: 0.8rem;
+  }
+
+  .disclaimer {
+    margin-top: 16px;
+    text-align: center;
+    font-size: 0.74rem;
+    color: var(--ink-subtle);
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <h1>
+        Gold Key Levels + ICT 9 &amp; 15 EMA
+        <span class="badge-gold">XAUUSD · 5m Playbook</span>
+      </h1>
+      <p>Interactive execution blueprint combining the 4 daily Gold levels with liquidity sweeps, MSS/BOS, OB, FVG, and EMA retests.</p>
+    </div>
+    <div class="mode-switch" role="group" aria-label="Trade Direction">
+      <button class="mode-btn active" id="btnBearish" type="button">
+        <span class="dot" style="background:#111827"></span> Bearish Setup (Short)
+      </button>
+      <button class="mode-btn" id="btnBullish" type="button">
+        <span class="dot" style="background:#16a34a"></span> Bullish Setup (Long)
+      </button>
+    </div>
+  </header>
+
+  <div class="main-grid">
+    <!-- Left: Interactive Light-Gray Canvas Chart -->
+    <section class="card">
+      <div class="chart-topbar">
+        <div class="ticker-info">
+          <span class="ticker-sym">XAUUSD · 5m</span>
+          <div class="ohlc-bar" id="ohlcReadout">
+            <span>O: —</span><span>H: —</span><span>L: —</span><span>C: —</span>
+          </div>
+        </div>
+        <div class="layer-toggles">
+          <button class="toggle-chip on" data-layer="levels" type="button">Yellow Levels</button>
+          <button class="toggle-chip on" data-layer="emas" type="button">9 &amp; 15 EMA</button>
+          <button class="toggle-chip on" data-layer="smc" type="button">OB &amp; FVG</button>
+          <button class="toggle-chip on" data-layer="rr" type="button">SL / TP1–3</button>
+        </div>
+      </div>
+
+      <div class="canvas-wrap">
+        <canvas id="chart"></canvas>
+      </div>
+
+      <div class="legend-strip">
+        <span class="leg-item"><span class="swatch-rect" style="background:#16a34a"></span> Bullish Candle</span>
+        <span class="leg-item"><span class="swatch-rect" style="background:#111827"></span> Bearish Candle</span>
+        <span class="leg-item"><span class="swatch-line" style="background:#eab308"></span> Key Levels (PDH/PDL, Opens, Sessions, VP)</span>
+        <span class="leg-item"><span class="swatch-line" style="background:#9333ea"></span> 9 EMA</span>
+        <span class="leg-item"><span class="swatch-line" style="background:#2563eb"></span> 15 EMA</span>
+      </div>
+
+      <div class="replay-bar">
+        <div class="step-pills" id="stepPills">
+          <button class="step-pill" data-step="0" type="button">1. Mark Levels</button>
+          <button class="step-pill" data-step="1" type="button">2. Sweep</button>
+          <button class="step-pill" data-step="2" type="button">3. MSS &amp; OB</button>
+          <button class="step-pill" data-step="3" type="button">4. Entry</button>
+          <button class="step-pill" data-step="4" type="button">5. Stop Loss</button>
+          <button class="step-pill active" data-step="5" type="button">6. TP1 / TP2 / TP3</button>
+        </div>
+
+        <div class="playback-row">
+          <button class="btn" id="btnPrev" type="button">← Prev</button>
+          <button class="btn btn-primary" id="btnPlay" type="button">▶ Replay Setup</button>
+          <button class="btn" id="btnNext" type="button">Next →</button>
+          <input class="scrubber" id="candleScrubber" type="range" min="8" max="42" value="42" aria-label="Candle replay scrubber">
+          <span id="barCounter" style="font-size:0.76rem;font-weight:700;color:#475569;min-width:62px;text-align:right;">Bar 42/42</span>
+        </div>
+
+        <div class="step-caption" id="stepCaption">
+          <strong>Step 6 — Scaling Out at TP1, TP2 &amp; TP3</strong>
+          Take partials at TP1 (move SL to breakeven), secure more profit at TP2 (trail behind 15 EMA), and let the final runner reach TP3 at the opposing major key level.
+        </div>
+      </div>
+    </section>
+
+    <!-- Right: Simple Trade Setup Checklist + Risk Calculator -->
+    <aside class="side-stack">
+      <div class="card">
+        <div class="card-head">
+          <h2>Simple Pre-Trade Checklist</h2>
+          <span class="readiness-pill ready" id="readinessBadge">5 / 5 READY</span>
+        </div>
+        <div class="card-body">
+          <div class="checklist" id="checklist">
+            <label class="chk-row checked">
+              <input type="checkbox" checked>
+              <span>
+                <span class="chk-title">1. Key Levels Marked (Yellow)</span>
+                <span class="chk-desc">PDH/PDL, 18:00 &amp; 00:00 EST opens, Asia/London H/L, and Yesterday POC/VAH/VAL plotted.</span>
+              </span>
+            </label>
+            <label class="chk-row checked">
+              <input type="checkbox" checked>
+              <span>
+                <span class="chk-title">2. Liquidity Sweep Confirmed</span>
+                <span class="chk-desc">Wick hunts beyond a yellow key level and candle closes back inside the range.</span>
+              </span>
+            </label>
+            <label class="chk-row checked">
+              <input type="checkbox" checked>
+              <span>
+                <span class="chk-title">3. MSS / BOS + Displacement</span>
+                <span class="chk-desc">Clean break of the recent swing leaving a visible Fair Value Gap (FVG) &amp; Order Block.</span>
+              </span>
+            </label>
+            <label class="chk-row checked">
+              <input type="checkbox" checked>
+              <span>
+                <span class="chk-title">4. 9 &amp; 15 EMA Crossover</span>
+                <span class="chk-desc">Purple 9 EMA crosses cleanly below (Short) or above (Long) the blue 15 EMA.</span>
+              </span>
+            </label>
+            <label class="chk-row checked">
+              <input type="checkbox" checked>
+              <span>
+                <span class="chk-title">5. Pullback Entry &amp; Defined 1R</span>
+                <span class="chk-desc">Enter on closed rejection from the 9/15 EMA zone with SL locked beyond the OB/sweep.</span>
+              </span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Interactive Setup &amp; Risk Planner</h2>
+          <span style="font-size:0.72rem;font-weight:700;color:#64748b;">Syncs to chart</span>
+        </div>
+        <div class="card-body">
+          <div class="calc-grid">
+            <div class="field">
+              <label for="acctInput">Account ($)</label>
+              <input id="acctInput" type="number" min="100" step="100" value="10000">
+            </div>
+            <div class="field">
+              <label for="riskInput">Risk Per Trade (%)</label>
+              <input id="riskInput" type="number" min="0.1" max="10" step="0.1" value="1.0">
+            </div>
+          </div>
+
+          <div class="rr-sliders">
+            <div class="rr-row">
+              <span style="color:#15803d;">TP1</span>
+              <input id="tp1Range" type="range" min="1.0" max="2.5" step="0.1" value="1.5">
+              <span class="rr-val" id="tp1Val">1.5R</span>
+            </div>
+            <div class="rr-row">
+              <span style="color:#15803d;">TP2</span>
+              <input id="tp2Range" type="range" min="2.0" max="3.5" step="0.1" value="2.5">
+              <span class="rr-val" id="tp2Val">2.5R</span>
+            </div>
+            <div class="rr-row">
+              <span style="color:#15803d;">TP3</span>
+              <input id="tp3Range" type="range" min="3.0" max="6.0" step="0.1" value="4.0">
+              <span class="rr-val" id="tp3Val">4.0R</span>
+            </div>
+          </div>
+
+          <table class="plan-table" id="planTable">
+            <tbody>
+              <tr>
+                <td class="tag-ent">Entry (Retest)</td>
+                <td class="mono" id="valEntry">$2,650.00</td>
+                <td class="mono" style="color:#64748b;">—</td>
+              </tr>
+              <tr>
+                <td class="tag-sl">Stop Loss (1R)</td>
+                <td class="mono" id="valSL">$2,654.20</td>
+                <td class="mono" style="color:#dc2626;" id="valRiskUsd">-$100.00</td>
+              </tr>
+              <tr>
+                <td class="tag-tp">TP1 (40% off · BE)</td>
+                <td class="mono" id="valTP1">$2,643.70</td>
+                <td class="mono" style="color:#15803d;" id="valTP1Usd">+$60.00</td>
+              </tr>
+              <tr>
+                <td class="tag-tp">TP2 (30% off)</td>
+                <td class="mono" id="valTP2">$2,639.50</td>
+                <td class="mono" style="color:#15803d;" id="valTP2Usd">+$75.00</td>
+              </tr>
+              <tr>
+                <td class="tag-tp">TP3 (30% runner)</td>
+                <td class="mono" id="valTP3">$2,633.20</td>
+                <td class="mono" style="color:#15803d;" id="valTP3Usd">+$120.00</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="lot-banner">
+            <span>Est. Gold Size (100 oz lot)</span>
+            <strong id="lotSize">0.24 lots</strong>
+          </div>
+          <div style="margin-top:6px;font-size:0.72rem;color:#64748b;display:flex;justify-content:space-between;">
+            <span>Blended R:R if all hit:</span>
+            <strong id="blendedRR" style="color:#15803d;">2.55R (+$255.00)</strong>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Execution Blueprint Cards -->
+  <section class="blueprint-grid">
+    <div class="bp-card bp-entry">
+      <div class="bp-kicker" style="color:#9333ea;">● When &amp; Where to Enter</div>
+      <h3>Optimal 9 &amp; 15 EMA Retest</h3>
+      <ul>
+        <li><strong>Wait for the trap first:</strong> Never enter on the initial spike past PDH/PDL or Asia/London levels.</li>
+        <li><strong>Confirm shift &amp; cross:</strong> Require a candle close past the swing (MSS/BOS) plus the purple 9 EMA crossing the blue 15 EMA.</li>
+        <li><strong>Pullback trigger:</strong> Enter on the first closed rejection candle after price wicks back into the 9/15 EMA &amp; FVG pocket.</li>
+        <li><strong>Avoid chasing:</strong> If price runs away without retesting the EMAs or FVG, skip it and wait for the next session setup.</li>
+      </ul>
+    </div>
+
+    <div class="bp-card bp-sl">
+      <div class="bp-kicker" style="color:#dc2626;">● When &amp; Where to Place Stop Loss</div>
+      <h3>Invalidation Beyond Structure (1R)</h3>
+      <ul>
+        <li><strong>Bearish Short SL:</strong> Place just above the Bearish Order Block high or liquidity sweep wick, plus a small ATR buffer (~0.15× ATR).</li>
+        <li><strong>Bullish Long SL:</strong> Place just below the Bullish Order Block low or liquidity sweep wick, plus a small ATR buffer.</li>
+        <li><strong>No mid-air stops:</strong> Never tighten SL inside the FVG or right on the 9 EMA before structure breaks in your favor.</li>
+        <li><strong>Breakeven rule:</strong> Once TP1 hits and a new lower high (short) or higher low (long) forms, move SL to entry.</li>
+      </ul>
+    </div>
+
+    <div class="bp-card bp-tp">
+      <div class="bp-kicker" style="color:#16a34a;">● When &amp; Where to Take Profits</div>
+      <h3>3-Stage Scaling Plan (TP1 · TP2 · TP3)</h3>
+      <ul>
+        <li><strong>TP1 (First liquidity / pPOC):</strong> Lock in quick gains near the nearest yellow internal level (Midnight Open or Yesterday's POC).</li>
+        <li><strong>TP2 (Mid-range / 2.5R):</strong> Target the Daily Open (18:00 EST) or opposing session boundary and trail stop behind the 15 EMA.</li>
+        <li><strong>TP3 (Full expansion / 4.0R):</strong> Aim for the opposing major pool — PDL/pVAL on Shorts, PDH/pVAH on Longs.</li>
+      </ul>
+      <div class="tp-split">
+        <div class="tp-mini"><strong>TP1 · 40%</strong>Move SL → BE</div>
+        <div class="tp-mini"><strong>TP2 · 30%</strong>Trail 15 EMA</div>
+        <div class="tp-mini"><strong>TP3 · 30%</strong>Full Target</div>
+      </div>
+    </div>
+  </section>
+
+  <p class="disclaimer">Educational strategy illustration using simulated XAUUSD 5-minute price bars. Verify execution rules on demo/backtesting before live risk.</p>
+</div>
+
+<script>
+(() => {
+  const STEP_META = [
+    {
+      bar: 10,
+      title: "Step 1 — Mark the 4 Sets of Yellow Key Levels",
+      desc: "Before hunting entries, plot PDH/PDL, Daily Open (18:00 EST), Midnight Open (00:00 EST), Asia/London H/L, and Yesterday's Volume Profile (pPOC, pVAH, pVAL). Then wait."
+    },
+    {
+      bar: 17,
+      title: "Step 2 — Liquidity Sweep / Fake Out",
+      desc: "Price pushes beyond the yellow liquidity level (PDH for Shorts / PDL for Longs) to grab resting stops, then snaps back inside with a sharp rejection wick."
+    },
+    {
+      bar: 22,
+      title: "Step 3 — MSS / BOS, Order Block & FVG",
+      desc: "Strong displacement breaks the prior swing (Market Structure Shift), leaving an unmitigated Order Block (OB) and a Fair Value Gap (FVG) while the 9 EMA crosses the 15 EMA."
+    },
+    {
+      bar: 27,
+      title: "Step 4 — Optimal Entry on 9 & 15 EMA Retest",
+      desc: "Instead of chasing the impulse, wait for price to pull back into the purple 9 EMA / blue 15 EMA zone and FVG. Enter on the closed rejection candle."
+    },
+    {
+      bar: 30,
+      title: "Step 5 — Lock Stop Loss (1R) Beyond Invalidation",
+      desc: "Place the Stop Loss cleanly beyond the Order Block / sweep extreme (+ small ATR buffer) so normal pullback noise won't stop you out."
+    },
+    {
+      bar: 42,
+      title: "Step 6 — Scaling Out at TP1, TP2 & TP3",
+      desc: "Take 40% off at TP1 (move SL to breakeven), 30% off at TP2 (trail behind 15 EMA), and let the final 30% runner target TP3 at the opposing major yellow level."
+    }
+  ];
+
+  // Realistic 42-bar Bearish XAUUSD 5m sequence (Bullish is mirrored cleanly around 2645.00)
+  // [open, high, low, close]
+  const BEAR_BARS = [
+    [2645.0, 2646.4, 2644.6, 2646.0],
+    [2646.0, 2647.5, 2645.4, 2647.1],
+    [2647.1, 2648.0, 2646.2, 2646.6],
+    [2646.6, 2648.2, 2646.1, 2647.8],
+    [2647.8, 2649.1, 2647.3, 2648.7],
+    [2648.7, 2649.5, 2647.9, 2648.2],
+    [2648.2, 2648.6, 2647.0, 2647.4], // 6 - pullback
+    [2647.4, 2648.8, 2647.2, 2648.5],
+    [2648.5, 2650.2, 2648.2, 2649.8],
+    [2649.8, 2651.2, 2649.4, 2650.9],
+    [2650.9, 2652.0, 2650.5, 2651.6], // 10 - Step 1 end
+    [2651.6, 2652.8, 2651.1, 2652.3],
+    [2652.3, 2653.4, 2651.8, 2652.9], // 12 - swing ref
+    [2652.9, 2653.1, 2651.6, 2652.0],
+    [2652.0, 2653.7, 2651.8, 2653.4], // 14 - Last bullish candle (OB)
+    [2653.4, 2656.2, 2653.1, 2654.2], // 15 - PDH sweep spike!
+    [2654.2, 2654.5, 2652.4, 2652.8], // 16 - Rejection back under PDH
+    [2652.8, 2653.2, 2651.5, 2651.7], // 17 - Step 2 end (Sweep confirmed)
+    [2651.7, 2652.1, 2650.1, 2650.3], // 18 - Displacement starts
+    [2650.3, 2650.6, 2647.2, 2647.5], // 19 - Strong MSS impulse candle
+    [2647.5, 2647.9, 2645.8, 2646.3], // 20 - Leaves FVG between bar 18 low & bar 20 high
+    [2646.3, 2647.1, 2645.5, 2646.8],
+    [2646.8, 2647.6, 2646.1, 2647.3], // 22 - Step 3 end (MSS/OB/FVG clear)
+    [2647.3, 2648.6, 2647.0, 2648.4],
+    [2648.4, 2649.8, 2648.2, 2649.6], // 24 - Pullback toward 9/15 EMA
+    [2649.6, 2650.8, 2649.4, 2650.4], // 25 - EMA retest wick
+    [2650.4, 2650.6, 2649.5, 2649.8], // 26 - Bearish rejection close = OPTIMAL ENTRY
+    [2649.8, 2650.1, 2648.7, 2648.9], // 27 - Step 4 end
+    [2648.9, 2649.3, 2647.6, 2647.9],
+    [2647.9, 2648.2, 2646.2, 2646.5],
+    [2646.5, 2646.8, 2645.0, 2645.3], // 30 - Step 5 end (SL locked)
+    [2645.3, 2645.7, 2643.8, 2644.1],
+    [2644.1, 2644.5, 2642.8, 2643.1], // 32 - Hits TP1 (~2643.5)
+    [2643.1, 2643.9, 2642.4, 2643.5], // 33 - Pause at pPOC
+    [2643.5, 2643.8, 2641.2, 2641.5],
+    [2641.5, 2641.9, 2639.8, 2640.1],
+    [2640.1, 2640.5, 2638.7, 2639.0], // 36 - Hits TP2 (~2639.3)
+    [2639.0, 2639.8, 2638.2, 2639.4],
+    [2639.4, 2639.6, 2637.1, 2637.4],
+    [2637.4, 2637.8, 2635.3, 2635.6],
+    [2635.6, 2636.0, 2633.9, 2634.2],
+    [2634.2, 2634.5, 2632.3, 2632.9]  // 41 (index 41 = Bar 42) - Hits TP3 (~2633.0)
+  ];
+
+  const PIVOT = 2645.0;
+
+  const state = {
+    mode: "bearish",
+    step: 5,
+    visibleBars: 42,
+    playing: false,
+    playTimer: null,
+    hoverIdx: -1,
+    layers: { levels: true, emas: true, smc: true, rr: true },
+    acct: 10000,
+    riskPct: 1.0,
+    tp1R: 1.5,
+    tp2R: 2.5,
+    tp3R: 4.0
+  };
+
+  function getBars() {
+    if (state.mode === "bearish") return BEAR_BARS;
+    return BEAR_BARS.map(([o, h, l, c]) => [
+      2 * PIVOT - o,
+      2 * PIVOT - l,
+      2 * PIVOT - h,
+      2 * PIVOT - c
+    ]);
+  }
+
+  function calcEMA(bars, period) {
+    const k = 2 / (period + 1);
+    const out = [];
+    let ema = bars[0][3];
+    for (let i = 0; i < bars.length; i++) {
+      ema = i === 0 ? bars[i][3] : bars[i][3] * k + ema * (1 - k);
+      out.push(ema);
+    }
+    return out;
+  }
+
+  function getKeyLevels() {
+    if (state.mode === "bearish") {
+      return [
+        { name: "PDH",       price: 2654.0, desc: "Prev Day High (Liquidity)" },
+        { name: "Lon H",     price: 2652.0, desc: "London High" },
+        { name: "MO 00:00",  price: 2648.6, desc: "Midnight Open EST" },
+        { name: "pPOC",      price: 2643.7, desc: "Yesterday POC" },
+        { name: "DO 18:00",  price: 2639.5, desc: "Daily Open EST" },
+        { name: "PDL",       price: 2633.2, desc: "Prev Day Low (Target)" }
+      ];
+    }
+    return [
+      { name: "PDH",      price: 2656.8, desc: "Prev Day High (Target)" },
+      { name: "DO 18:00", price: 2650.5, desc: "Daily Open EST" },
+      { name: "pPOC",     price: 2646.3, desc: "Yesterday POC" },
+      { name: "MO 00:00", price: 2641.4, desc: "Midnight Open EST" },
+      { name: "Lon L",    price: 2638.0, desc: "London Low" },
+      { name: "PDL",      price: 2636.0, desc: "Prev Day Low (Liquidity)" }
+    ];
+  }
+
+  function getTradePlan() {
+    const bars = getBars();
+    const entry = bars[26][3]; // 2649.8 bearish | 2640.2 bullish
+    const isBear = state.mode === "bearish";
+    const sl = isBear ? 2654.0 : 2636.0; // Above sweep/OB or below sweep/OB (4.20 risk)
+    const riskDist = Math.abs(sl - entry);
+    const dir = isBear ? -1 : 1;
+    return {
+      entry,
+      sl,
+      riskDist,
+      tp1: entry + dir * riskDist * state.tp1R,
+      tp2: entry + dir * riskDist * state.tp2R,
+      tp3: entry + dir * riskDist * state.tp3R
+    };
+  }
+
+  function fmt(p) {
+    return "$" + p.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  // Canvas setup & rendering
+  const canvas = document.getElementById("chart");
+  const ctx = canvas.getContext("2d");
+
+  function drawChart() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(300, Math.floor(rect.width * dpr));
+    canvas.height = Math.max(240, Math.floor(rect.height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const W = rect.width;
+    const H = rect.height;
+    const pad = { top: 24, right: 86, bottom: 30, left: 14 };
+    const plotW = W - pad.left - pad.right;
+    const plotH = H - pad.top - pad.bottom;
+
+    const bars = getBars();
+    const ema9 = calcEMA(bars, 9);
+    const ema15 = calcEMA(bars, 15);
+    const levels = getKeyLevels();
+    const plan = getTradePlan();
+    const isBear = state.mode === "bearish";
+
+    // Fixed Y-range per mode so replay stays stable and readable
+    const minP = isBear ? 2630.0 : 2632.0;
+    const maxP = isBear ? 2658.0 : 2660.0;
+
+    const xFor = (i) => pad.left + ((i + 0.5) / bars.length) * plotW;
+    const yFor = (p) => pad.top + ((maxP - p) / (maxP - minP)) * plotH;
+    const stepX = plotW / bars.length;
+    const candleW = Math.max(3.5, Math.min(11, stepX * 0.62));
+
+    // Light Gray Canvas background
+    ctx.fillStyle = "#e5e7eb";
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle Grid
+    ctx.strokeStyle = "#d1d5db";
+    ctx.lineWidth = 1;
+    const gridSteps = 7;
+    ctx.font = "600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillStyle = "#475569";
+    ctx.textAlign = "left";
+    for (let g = 0; g <= gridSteps; g++) {
+      const p = minP + (g / gridSteps) * (maxP - minP);
+      const y = Math.round(yFor(p)) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(pad.left, y);
+      ctx.lineTo(W - pad.right, y);
+      ctx.stroke();
+      ctx.fillText(p.toFixed(1), W - pad.right + 8, y + 3.5);
+    }
+
+    // 1. Horizontal Yellow Key Levels
+    if (state.layers.levels) {
+      levels.forEach((lv) => {
+        const y = Math.round(yFor(lv.price)) + 0.5;
+        ctx.save();
+        ctx.strokeStyle = "#eab308";
+        ctx.lineWidth = lv.name === "PDH" || lv.name === "PDL" || lv.name === "pPOC" ? 2 : 1.4;
+        ctx.setLineDash(lv.name === "MO 00:00" || lv.name === "DO 18:00" ? [6, 4] : []);
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(W - pad.right, y);
+        ctx.stroke();
+        ctx.restore();
+
+        // Compact yellow tag on right axis
+        const labelText = lv.name;
+        ctx.font = "700 10px Inter, sans-serif";
+        const tw = ctx.measureText(labelText).width + 8;
+        ctx.fillStyle = "#facc15";
+        roundRect(ctx, W - pad.right + 2, y - 8, Math.max(tw, 46), 16, 4);
+        ctx.fill();
+        ctx.fillStyle = "#111827";
+        ctx.textAlign = "left";
+        ctx.fillText(labelText, W - pad.right + 6, y + 3.5);
+      });
+    }
+
+    // 2. Order Block & FVG Boxes (appear after step 2 / bar 20)
+    if (state.layers.smc && state.visibleBars >= 20) {
+      // Order Block (bar 14)
+      const obH = bars[14][1];
+      const obL = bars[14][2];
+      const x1 = xFor(14) - candleW * 0.6;
+      const x2 = xFor(Math.min(bars.length - 1, Math.max(state.visibleBars - 1, 29)));
+      ctx.fillStyle = isBear ? "rgba(17, 24, 39, 0.14)" : "rgba(22, 163, 74, 0.16)";
+      ctx.strokeStyle = isBear ? "rgba(17, 24, 39, 0.55)" : "rgba(22, 163, 74, 0.65)";
+      ctx.lineWidth = 1;
+      ctx.fillRect(x1, yFor(obH), x2 - x1, yFor(obL) - yFor(obH));
+      ctx.strokeRect(x1, yFor(obH), x2 - x1, yFor(obL) - yFor(obH));
+
+      ctx.font = "800 9.5px Inter, sans-serif";
+      ctx.fillStyle = isBear ? "#111827" : "#15803d";
+      ctx.textAlign = "right";
+      ctx.fillText(isBear ? "BEAR OB" : "BULL OB", x2 - 6, yFor(obH) + 12);
+      ctx.textAlign = "left";
+
+      // FVG (between bar 18 and bar 20)
+      if (state.visibleBars >= 21) {
+        const fvgTop = isBear ? bars[18][2] : bars[20][2];
+        const fvgBot = isBear ? bars[20][1] : bars[18][1];
+        const fx1 = xFor(18);
+        const fx2 = xFor(28);
+        ctx.fillStyle = "rgba(147, 51, 234, 0.14)";
+        ctx.strokeStyle = "rgba(147, 51, 234, 0.55)";
+        ctx.fillRect(fx1, yFor(fvgTop), fx2 - fx1, yFor(fvgBot) - yFor(fvgTop));
+        ctx.strokeRect(fx1, yFor(fvgTop), fx2 - fx1, yFor(fvgBot) - yFor(fvgTop));
+        ctx.fillStyle = "#6b21a8";
+        ctx.textAlign = "right";
+        ctx.fillText("FVG", fx2 - 5, (yFor(fvgTop) + yFor(fvgBot)) / 2 + 3.5);
+        ctx.textAlign = "left";
+      }
+
+      // MSS Dashed line
+      const mssLevel = isBear ? 2651.6 : 2638.4;
+      ctx.save();
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(xFor(13), yFor(mssLevel));
+      ctx.lineTo(xFor(20), yFor(mssLevel));
+      ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "800 9.5px Inter, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("MSS / BOS", xFor(12.2), yFor(mssLevel) + (isBear ? 12 : -5));
+    }
+
+    // 3. Entry, SL & TP1 / TP2 / TP3 Position Zones
+    if (state.layers.rr && state.visibleBars >= 27) {
+      const ex1 = xFor(26);
+      const ex2 = xFor(41) + candleW * 0.6;
+
+      // SL box
+      if (state.visibleBars >= 28) {
+        const slTop = Math.max(plan.entry, plan.sl);
+        const slBot = Math.min(plan.entry, plan.sl);
+        ctx.fillStyle = "rgba(220, 38, 38, 0.16)";
+        ctx.strokeStyle = "rgba(220, 38, 38, 0.65)";
+        ctx.fillRect(ex1, yFor(slTop), ex2 - ex1, yFor(slBot) - yFor(slTop));
+        ctx.strokeRect(ex1, yFor(slTop), ex2 - ex1, yFor(slBot) - yFor(slTop));
+        ctx.font = "800 9.5px Inter, sans-serif";
+        const slTxt = "SL (1R) " + fmt(plan.sl);
+        const slTw = ctx.measureText(slTxt).width + 8;
+        ctx.fillStyle = "rgba(254, 226, 226, 0.92)";
+        roundRect(ctx, ex2 - slTw - 4, yFor(plan.sl) + (isBear ? 3 : -18), slTw, 15, 3);
+        ctx.fill();
+        ctx.fillStyle = "#991b1b";
+        ctx.textAlign = "right";
+        ctx.fillText(slTxt, ex2 - 8, yFor(plan.sl) + (isBear ? 14 : -7));
+        ctx.textAlign = "left";
+      }
+
+      // TP3 shaded zone
+      if (state.visibleBars >= 30) {
+        const clampedTP3 = Math.max(minP + 0.5, Math.min(maxP - 0.5, plan.tp3));
+        const tpTop = Math.max(plan.entry, clampedTP3);
+        const tpBot = Math.min(plan.entry, clampedTP3);
+        ctx.fillStyle = "rgba(22, 163, 74, 0.15)";
+        ctx.strokeStyle = "rgba(22, 163, 74, 0.55)";
+        ctx.fillRect(ex1, yFor(tpTop), ex2 - ex1, yFor(tpBot) - yFor(tpTop));
+        ctx.strokeRect(ex1, yFor(tpTop), ex2 - ex1, yFor(tpBot) - yFor(tpTop));
+
+        // TP1, TP2, TP3 target lines
+        const tps = [
+          { lbl: `TP1 (${state.tp1R.toFixed(1)}R)`, p: plan.tp1 },
+          { lbl: `TP2 (${state.tp2R.toFixed(1)}R)`, p: plan.tp2 },
+          { lbl: `TP3 (${state.tp3R.toFixed(1)}R)`, p: plan.tp3 }
+        ];
+        tps.forEach((t) => {
+          const cp = Math.max(minP + 0.3, Math.min(maxP - 0.3, t.p));
+          const ty = Math.round(yFor(cp)) + 0.5;
+          ctx.save();
+          ctx.strokeStyle = "#15803d";
+          ctx.lineWidth = 1.4;
+          ctx.setLineDash([5, 3]);
+          ctx.beginPath();
+          ctx.moveTo(ex1, ty);
+          ctx.lineTo(ex2, ty);
+          ctx.stroke();
+          ctx.restore();
+          ctx.font = "800 9.5px Inter, sans-serif";
+          const tpTxt = t.lbl + " · " + fmt(t.p);
+          const tpTw = ctx.measureText(tpTxt).width + 8;
+          ctx.fillStyle = "rgba(220, 252, 231, 0.92)";
+          roundRect(ctx, ex1 + 5, ty - 16, tpTw, 14, 3);
+          ctx.fill();
+          ctx.fillStyle = "#14532d";
+          ctx.fillText(tpTxt, ex1 + 9, ty - 6);
+        });
+      }
+
+      // Entry line
+      const ey = Math.round(yFor(plan.entry)) + 0.5;
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(ex1, ey);
+      ctx.lineTo(ex2, ey);
+      ctx.stroke();
+      ctx.font = "800 9.5px Inter, sans-serif";
+      const entTxt = "ENTRY " + fmt(plan.entry);
+      const entTw = ctx.measureText(entTxt).width + 8;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+      roundRect(ctx, ex2 - entTw - 4, ey + (isBear ? 3 : -18), entTw, 15, 3);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "right";
+      ctx.fillText(entTxt, ex2 - 8, ey + (isBear ? 14 : -7));
+      ctx.textAlign = "left";
+    }
+
+    // 4. Candlesticks (GREEN bullish, BLACK bearish)
+    for (let i = 0; i < state.visibleBars; i++) {
+      const [o, h, l, c] = bars[i];
+      const cx = xFor(i);
+      const isBull = c >= o;
+      const bodyTop = yFor(Math.max(o, c));
+      const bodyBot = yFor(Math.min(o, c));
+      const bodyH = Math.max(2, bodyBot - bodyTop);
+
+      // Wick
+      ctx.strokeStyle = isBull ? "#15803d" : "#000000";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(cx, yFor(h));
+      ctx.lineTo(cx, yFor(l));
+      ctx.stroke();
+
+      // Body
+      ctx.fillStyle = isBull ? "#16a34a" : "#0a0a0a";
+      ctx.fillRect(cx - candleW / 2, bodyTop, candleW, bodyH);
+      ctx.strokeStyle = isBull ? "#14532d" : "#000000";
+      ctx.lineWidth = 0.8;
+      ctx.strokeRect(cx - candleW / 2, bodyTop, candleW, bodyH);
+    }
+
+    // 5. 9 EMA (Purple) & 15 EMA (Blue)
+    if (state.layers.emas) {
+      drawLineSeries(ema9, state.visibleBars, xFor, yFor, "#9333ea", 2.2);
+      drawLineSeries(ema15, state.visibleBars, xFor, yFor, "#2563eb", 2.0);
+    }
+
+    // 6. Callout Badges on Key Action Bars
+    if (state.visibleBars >= 16) {
+      drawBadge(xFor(15), yFor(isBear ? bars[15][1] : bars[15][2]) + (isBear ? -14 : 20), isBear ? "SWEEP PDH" : "SWEEP PDL", "#eab308", "#111827");
+    }
+    if (state.visibleBars >= 27) {
+      drawBadge(xFor(26), yFor(isBear ? bars[26][1] : bars[26][2]) + (isBear ? -16 : 20), isBear ? "SELL RETEST" : "BUY RETEST", isBear ? "#111827" : "#16a34a", "#ffffff");
+    }
+
+    // 7. Hover Crosshair
+    if (state.hoverIdx >= 0 && state.hoverIdx < state.visibleBars) {
+      const hx = xFor(state.hoverIdx);
+      const bar = bars[state.hoverIdx];
+      const hy = yFor(bar[3]);
+      ctx.save();
+      ctx.strokeStyle = "rgba(15, 23, 42, 0.4)";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(hx, pad.top);
+      ctx.lineTo(hx, H - pad.bottom);
+      ctx.moveTo(pad.left, hy);
+      ctx.lineTo(W - pad.right, hy);
+      ctx.stroke();
+      ctx.restore();
+      updateOHLC(bar);
+    } else {
+      updateOHLC(bars[state.visibleBars - 1]);
+    }
+
+    // X-axis session markers
+    ctx.fillStyle = "#475569";
+    ctx.font = "600 10px Inter, sans-serif";
+    ctx.textAlign = "center";
+    const marks = [
+      { i: 2, txt: "08:00" },
+      { i: 12, txt: "08:50" },
+      { i: 20, txt: "09:30 NY" },
+      { i: 28, txt: "10:10" },
+      { i: 38, txt: "11:00" }
+    ];
+    marks.forEach((m) => {
+      ctx.fillText(m.txt, xFor(m.i), H - 10);
+    });
+  }
+
+  function drawLineSeries(series, count, xFor, yFor, color, width) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    for (let i = 0; i < count; i++) {
+      const x = xFor(i);
+      const y = yFor(series[i]);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawBadge(cx, cy, text, bg, fg) {
+    ctx.save();
+    ctx.font = "800 9.5px Inter, sans-serif";
+    const tw = ctx.measureText(text).width + 12;
+    const x = Math.max(16, Math.min(canvas.getBoundingClientRect().width - 100 - tw, cx - tw / 2));
+    const y = Math.max(12, cy - 9);
+    ctx.fillStyle = bg;
+    roundRect(ctx, x, y, tw, 17, 5);
+    ctx.fill();
+    ctx.fillStyle = fg;
+    ctx.textAlign = "center";
+    ctx.fillText(text, x + tw / 2, y + 12);
+    ctx.restore();
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function updateOHLC(bar) {
+    const el = document.getElementById("ohlcReadout");
+    el.innerHTML =
+      `<span>O: <strong>${bar[0].toFixed(2)}</strong></span>` +
+      `<span>H: <strong>${bar[1].toFixed(2)}</strong></span>` +
+      `<span>L: <strong>${bar[2].toFixed(2)}</strong></span>` +
+      `<span>C: <strong>${bar[3].toFixed(2)}</strong></span>`;
+  }
+
+  function updateCalculator() {
+    const plan = getTradePlan();
+    const riskUsd = Math.max(0, state.acct * (state.riskPct / 100));
+    const lots = plan.riskDist > 0 ? riskUsd / (plan.riskDist * 100) : 0;
+
+    document.getElementById("tp1Val").textContent = state.tp1R.toFixed(1) + "R";
+    document.getElementById("tp2Val").textContent = state.tp2R.toFixed(1) + "R";
+    document.getElementById("tp3Val").textContent = state.tp3R.toFixed(1) + "R";
+
+    document.getElementById("valEntry").textContent = fmt(plan.entry);
+    document.getElementById("valSL").textContent = fmt(plan.sl);
+    document.getElementById("valRiskUsd").textContent = "-" + fmt(riskUsd);
+
+    const p1 = riskUsd * state.tp1R * 0.40;
+    const p2 = riskUsd * state.tp2R * 0.30;
+    const p3 = riskUsd * state.tp3R * 0.30;
+    const totalP = p1 + p2 + p3;
+    const blended = riskUsd > 0 ? totalP / riskUsd : 0;
+
+    document.getElementById("valTP1").textContent = fmt(plan.tp1);
+    document.getElementById("valTP1Usd").textContent = "+" + fmt(p1);
+    document.getElementById("valTP2").textContent = fmt(plan.tp2);
+    document.getElementById("valTP2Usd").textContent = "+" + fmt(p2);
+    document.getElementById("valTP3").textContent = fmt(plan.tp3);
+    document.getElementById("valTP3Usd").textContent = "+" + fmt(p3);
+    document.getElementById("lotSize").textContent = lots.toFixed(2) + " lots";
+    document.getElementById("blendedRR").textContent = `${blended.toFixed(2)}R (+${fmt(totalP)})`;
+  }
+
+  function applyStep(idx) {
+    state.step = Math.max(0, Math.min(STEP_META.length - 1, idx));
+    const meta = STEP_META[state.step];
+    state.visibleBars = meta.bar;
+    document.getElementById("candleScrubber").value = String(state.visibleBars);
+    document.getElementById("barCounter").textContent = `Bar ${state.visibleBars}/42`;
+    document.getElementById("stepCaption").innerHTML = `<strong>${meta.title}</strong>${meta.desc}`;
+    document.querySelectorAll(".step-pill").forEach((b, i) => b.classList.toggle("active", i === state.step));
+    drawChart();
+  }
+
+  function stopPlay() {
+    if (state.playTimer) {
+      clearInterval(state.playTimer);
+      state.playTimer = null;
+    }
+    state.playing = false;
+    document.getElementById("btnPlay").textContent = "▶ Replay Setup";
+  }
+
+  // Event wiring
+  document.getElementById("btnBearish").addEventListener("click", () => {
+    state.mode = "bearish";
+    document.getElementById("btnBearish").classList.add("active");
+    document.getElementById("btnBullish").classList.remove("active");
+    updateCalculator();
+    drawChart();
+  });
+
+  document.getElementById("btnBullish").addEventListener("click", () => {
+    state.mode = "bullish";
+    document.getElementById("btnBullish").classList.add("active");
+    document.getElementById("btnBearish").classList.remove("active");
+    updateCalculator();
+    drawChart();
+  });
+
+  document.querySelectorAll(".toggle-chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      const k = chip.getAttribute("data-layer");
+      state.layers[k] = !state.layers[k];
+      chip.classList.toggle("on", state.layers[k]);
+      drawChart();
+    });
+  });
+
+  document.querySelectorAll(".step-pill").forEach((pill) => {
+    pill.addEventListener("click", () => {
+      stopPlay();
+      applyStep(Number(pill.getAttribute("data-step")));
+    });
+  });
+
+  document.getElementById("btnPrev").addEventListener("click", () => { stopPlay(); applyStep(state.step - 1); });
+  document.getElementById("btnNext").addEventListener("click", () => { stopPlay(); applyStep(state.step + 1); });
+
+  document.getElementById("btnPlay").addEventListener("click", () => {
+    if (state.playing) { stopPlay(); return; }
+    state.playing = true;
+    document.getElementById("btnPlay").textContent = "❚❚ Pause";
+    state.visibleBars = 8;
+    state.playTimer = setInterval(() => {
+      if (state.visibleBars >= 42) {
+        stopPlay();
+        applyStep(5);
+        return;
+      }
+      state.visibleBars += 1;
+      document.getElementById("candleScrubber").value = String(state.visibleBars);
+      document.getElementById("barCounter").textContent = `Bar ${state.visibleBars}/42`;
+      const matched = STEP_META.reduce((acc, m, idx) => (state.visibleBars >= m.bar ? idx : acc), 0);
+      state.step = matched;
+      document.querySelectorAll(".step-pill").forEach((b, i) => b.classList.toggle("active", i === matched));
+      document.getElementById("stepCaption").innerHTML = `<strong>${STEP_META[matched].title}</strong>${STEP_META[matched].desc}`;
+      drawChart();
+    }, 170);
+  });
+
+  document.getElementById("candleScrubber").addEventListener("input", (e) => {
+    stopPlay();
+    state.visibleBars = Number(e.target.value);
+    document.getElementById("barCounter").textContent = `Bar ${state.visibleBars}/42`;
+    const matched = STEP_META.reduce((acc, m, idx) => (state.visibleBars >= m.bar ? idx : acc), 0);
+    state.step = matched;
+    document.querySelectorAll(".step-pill").forEach((b, i) => b.classList.toggle("active", i === matched));
+    document.getElementById("stepCaption").innerHTML = `<strong>${STEP_META[matched].title}</strong>${STEP_META[matched].desc}`;
+    drawChart();
+  });
+
+  canvas.addEventListener("mousemove", (e) => {
+    const r = canvas.getBoundingClientRect();
+    const x = e.clientX - r.left;
+    const plotW = r.width - 14 - 86;
+    const idx = Math.floor(((x - 14) / plotW) * BEAR_BARS.length);
+    state.hoverIdx = idx >= 0 && idx < state.visibleBars ? idx : -1;
+    drawChart();
+  });
+
+  canvas.addEventListener("mouseleave", () => {
+    state.hoverIdx = -1;
+    drawChart();
+  });
+
+  // Checklist readiness
+  document.querySelectorAll("#checklist input[type='checkbox']").forEach((cb) => {
+    cb.addEventListener("change", () => {
+      cb.closest(".chk-row").classList.toggle("checked", cb.checked);
+      const checked = document.querySelectorAll("#checklist input:checked").length;
+      const badge = document.getElementById("readinessBadge");
+      badge.textContent = `${checked} / 5 ${checked === 5 ? "READY" : "WAITING"}`;
+      badge.classList.toggle("ready", checked === 5);
+    });
+  });
+
+  // Calculator inputs
+  document.getElementById("acctInput").addEventListener("input", (e) => { state.acct = Math.max(0, Number(e.target.value) || 0); updateCalculator(); });
+  document.getElementById("riskInput").addEventListener("input", (e) => { state.riskPct = Math.max(0, Number(e.target.value) || 0); updateCalculator(); });
+  document.getElementById("tp1Range").addEventListener("input", (e) => { state.tp1R = Number(e.target.value); updateCalculator(); drawChart(); });
+  document.getElementById("tp2Range").addEventListener("input", (e) => { state.tp2R = Number(e.target.value); updateCalculator(); drawChart(); });
+  document.getElementById("tp3Range").addEventListener("input", (e) => { state.tp3R = Number(e.target.value); updateCalculator(); drawChart(); });
+
+  window.addEventListener("resize", drawChart);
+
+  updateCalculator();
+  applyStep(5);
+})();
+</script>
+</body>
+</html>
