@@ -1,0 +1,587 @@
+//@version=6
+indicator("Gold Key Levels + ICT 9/15 EMA", shorttitle="GKL+ICT9", overlay=true, max_labels_count=500, max_lines_count=200, max_boxes_count=200)
+
+// =============================================================================
+// 1. INPUTS
+// =============================================================================
+
+// --- Key Levels: General ---
+string grpKL          = "Key Levels — General"
+string tzInput        = input.string("America/New_York", "Reference Timezone", group=grpKL)
+bool   showPD         = input.bool(true, "1. Previous Day High / Low (PDH / PDL)", group=grpKL)
+bool   showOpen       = input.bool(true, "2. Daily Open (18:00) & Midnight Open (00:00)", group=grpKL)
+bool   showSess       = input.bool(true, "3. Asia & London Highs / Lows", group=grpKL)
+bool   showVP         = input.bool(true, "4. Previous Day Volume Profile (POC / VAH / VAL)", group=grpKL)
+bool   showLineLabels = input.bool(true, "Show Right-Side Level Labels", group=grpKL)
+int    labelOffset    = input.int(6, "Label Offset (bars right)", minval=1, maxval=50, group=grpKL)
+
+// --- Key Levels: Sessions (EST/EDT default) ---
+string grpSess    = "Key Levels — Sessions"
+string asiaSess   = input.session("2000-0000", "Asia Session", group=grpSess)
+string londonSess = input.session("0200-0500", "London Session", group=grpSess)
+string nySess     = input.session("0830-1600", "New York Session (Dashboard)", group=grpSess)
+
+// --- Key Levels: Yesterday's Volume Profile ---
+string grpVP  = "Key Levels — Yesterday's Volume Profile"
+int    vpBins = input.int(24, "Price Bins", minval=10, maxval=100, group=grpVP)
+float  vaPct  = input.float(70.0, "Value Area %", minval=50.0, maxval=95.0, step=1.0, group=grpVP)
+
+// --- Key Levels: Colors ---
+string grpCol   = "Key Levels — Colors"
+color  colPD    = input.color(color.new(#F59E0B, 0), "PDH / PDL", group=grpCol)
+color  colDO    = input.color(color.new(#38BDF8, 0), "Daily Open (18:00)", group=grpCol)
+color  colMO    = input.color(color.new(#A78BFA, 0), "Midnight Open (00:00)", group=grpCol)
+color  colAsia  = input.color(color.new(#10B981, 0), "Asia High / Low", group=grpCol)
+color  colLon   = input.color(color.new(#EC4899, 0), "London High / Low", group=grpCol)
+color  colPOC   = input.color(color.new(#EF4444, 0), "Yesterday POC", group=grpCol)
+color  colVA    = input.color(color.new(#94A3B8, 0), "Yesterday VAH / VAL", group=grpCol)
+
+// --- ICT 9 & 15 EMA Strategy ---
+string grpEMA     = "ICT 9 & 15 EMA — Trend"
+int    emaFastLen = input.int(9, "Fast EMA Length", minval=1, group=grpEMA)
+int    emaSlowLen = input.int(15, "Slow EMA Length", minval=1, group=grpEMA)
+color  colEmaFast = input.color(#A855F7, "9 EMA Color", group=grpEMA)
+color  colEmaSlow = input.color(#3B82F6, "15 EMA Color", group=grpEMA)
+bool   showCross  = input.bool(true, "Mark EMA Crossovers", group=grpEMA)
+
+// --- SMC Setup Logic ---
+string grpSMC      = "ICT / SMC — Sweep, MSS, OB, FVG"
+int    pivotLen    = input.int(5, "Swing Pivot Length", minval=2, maxval=20, group=grpSMC)
+int    setupWindow = input.int(30, "Max Bars From Sweep to Entry", minval=5, maxval=120, group=grpSMC)
+int    obLookback  = input.int(15, "Order Block Lookback Bars", minval=3, maxval=40, group=grpSMC)
+bool   reqKLSweep  = input.bool(false, "Require Key-Level Sweep Only (PDH/PDL/Asia/Lon)", group=grpSMC)
+bool   showSweeps  = input.bool(true, "Show Liquidity Sweep Labels", group=grpSMC)
+bool   showMSS     = input.bool(true, "Show MSS / BOS Lines", group=grpSMC)
+bool   showOB      = input.bool(true, "Show Order Block Boxes", group=grpSMC)
+bool   showFVG     = input.bool(true, "Show Fair Value Gap Boxes", group=grpSMC)
+int    maxBoxes    = input.int(6, "Max Active FVG / OB Boxes Kept", minval=1, maxval=20, group=grpSMC)
+
+// --- Risk Management & 1:4 R:R ---
+string grpRR     = "Trade Entry & Risk-to-Reward"
+float  rrRatio   = input.float(4.0, "Risk-to-Reward Ratio (1:X)", minval=0.5, step=0.5, group=grpRR)
+float  slAtrBuf  = input.float(0.15, "Stop Loss Buffer (× ATR 14)", minval=0.0, step=0.05, group=grpRR)
+bool   showRRBox = input.bool(true, "Show Entry / SL / TP Boxes", group=grpRR)
+int    rrExtend  = input.int(18, "Default R:R Box Width (bars)", minval=5, maxval=60, group=grpRR)
+
+// --- Dashboard ---
+string grpDash  = "Dashboard"
+bool   showDash = input.bool(true, "Show Bottom-Right Dashboard", group=grpDash)
+string dashSize = input.string("small", "Text Size", options=["tiny", "small", "normal"], group=grpDash)
+
+// =============================================================================
+// 2. KEY LEVEL SET 1 — PREVIOUS DAY HIGH / LOW
+// =============================================================================
+
+[pdh, pdl] = request.security(syminfo.tickerid, "D", [high[1], low[1]], lookahead=barmerge.lookahead_on)
+
+plot(showPD ? pdh : na, "PDH", color=colPD, linewidth=1, style=plot.style_stepline)
+plot(showPD ? pdl : na, "PDL", color=colPD, linewidth=1, style=plot.style_stepline)
+
+// =============================================================================
+// 3. KEY LEVEL SET 2 — DAILY OPEN (18:00 EST) & MIDNIGHT OPEN (00:00 EST)
+// =============================================================================
+
+int  shiftedTs     = time + 6 * 3600000
+int  dailyOpenDay  = dayofmonth(shiftedTs, tzInput)
+bool isNewDaily18  = barstate.isfirst or (ta.change(dailyOpenDay) != 0)
+
+int  midnightDay   = dayofmonth(time, tzInput)
+bool isNewMidnight = barstate.isfirst or (ta.change(midnightDay) != 0)
+
+var float dailyOpen    = na
+var float midnightOpen = na
+
+if isNewDaily18
+    dailyOpen := open
+
+if isNewMidnight
+    midnightOpen := open
+
+plot(showOpen ? dailyOpen : na, "Daily Open (18:00)", color=colDO, linewidth=1, style=plot.style_stepline)
+plot(showOpen ? midnightOpen : na, "Midnight Open (00:00)", color=colMO, linewidth=1, style=plot.style_stepline)
+
+// =============================================================================
+// 4. KEY LEVEL SET 3 — ASIA & LONDON HIGHS / LOWS
+// =============================================================================
+
+bool inAsia   = not na(time(timeframe.period, asiaSess, tzInput))
+bool inLondon = not na(time(timeframe.period, londonSess, tzInput))
+bool inNY     = not na(time(timeframe.period, nySess, tzInput))
+
+var float asiaHigh = na
+var float asiaLow  = na
+var float lonHigh  = na
+var float lonLow   = na
+
+if inAsia
+    if not inAsia[1]
+        asiaHigh := high
+        asiaLow  := low
+    else
+        asiaHigh := math.max(nz(asiaHigh, high), high)
+        asiaLow  := math.min(nz(asiaLow, low), low)
+
+if inLondon
+    if not inLondon[1]
+        lonHigh := high
+        lonLow  := low
+    else
+        lonHigh := math.max(nz(lonHigh, high), high)
+        lonLow  := math.min(nz(lonLow, low), low)
+
+plot(showSess ? asiaHigh : na, "Asia High",   color=colAsia, linewidth=1, style=plot.style_stepline)
+plot(showSess ? asiaLow  : na, "Asia Low",    color=colAsia, linewidth=1, style=plot.style_stepline)
+plot(showSess ? lonHigh  : na, "London High", color=colLon,  linewidth=1, style=plot.style_stepline)
+plot(showSess ? lonLow   : na, "London Low",  color=colLon,  linewidth=1, style=plot.style_stepline)
+
+// =============================================================================
+// 5. KEY LEVEL SET 4 — YESTERDAY'S VOLUME PROFILE (POC, VAH, VAL)
+// =============================================================================
+
+var array<float> vpBarLow  = array.new<float>()
+var array<float> vpBarHigh = array.new<float>()
+var array<float> vpBarVol  = array.new<float>()
+
+var float dayLowCurr  = na
+var float dayHighCurr = na
+
+var float prevPOC = na
+var float prevVAH = na
+var float prevVAL = na
+
+f_calcVolumeProfile(array<float> _lows, array<float> _highs, array<float> _vols, float _minP, float _maxP, int _bins, float _vaPct) =>
+    float _poc = na
+    float _vah = na
+    float _val = na
+    int _count = array.size(_vols)
+    if _count > 0 and not na(_minP) and not na(_maxP) and _maxP > _minP
+        float _step = (_maxP - _minP) / _bins
+        array<float> _hist = array.new<float>(_bins, 0.0)
+        float _totalVol = 0.0
+
+        for i = 0 to _count - 1
+            float _bl = array.get(_lows, i)
+            float _bh = array.get(_highs, i)
+            float _bv = nz(array.get(_vols, i), 0.0)
+            _totalVol += _bv
+            if _bv > 0
+                int _startBin = math.max(0, math.min(_bins - 1, int(math.floor((_bl - _minP) / _step))))
+                int _endBin   = math.max(0, math.min(_bins - 1, int(math.floor((_bh - _minP) / _step))))
+                int _span     = _endBin - _startBin + 1
+                float _share  = _bv / _span
+                for b = _startBin to _endBin
+                    array.set(_hist, b, array.get(_hist, b) + _share)
+
+        if _totalVol > 0
+            int _pocIdx = 0
+            float _maxVol = -1.0
+            for b = 0 to _bins - 1
+                float _hVol = array.get(_hist, b)
+                if _hVol > _maxVol
+                    _maxVol := _hVol
+                    _pocIdx := b
+
+            float _target = _totalVol * (_vaPct / 100.0)
+            float _cumVol = _maxVol
+            int _lowIdx   = _pocIdx
+            int _highIdx  = _pocIdx
+
+            while _cumVol < _target and (_lowIdx > 0 or _highIdx < _bins - 1)
+                float _nextLow  = _lowIdx > 0 ? array.get(_hist, _lowIdx - 1) : -1.0
+                float _nextHigh = _highIdx < _bins - 1 ? array.get(_hist, _highIdx + 1) : -1.0
+                if _nextHigh >= _nextLow
+                    _highIdx += 1
+                    _cumVol  += math.max(0.0, _nextHigh)
+                else
+                    _lowIdx -= 1
+                    _cumVol += math.max(0.0, _nextLow)
+
+            _poc := _minP + (_pocIdx + 0.5) * _step
+            _val := _minP + _lowIdx * _step
+            _vah := _minP + (_highIdx + 1.0) * _step
+    [_poc, _vah, _val]
+
+if isNewDaily18 and not barstate.isfirst
+    [p, vh, vl] = f_calcVolumeProfile(vpBarLow, vpBarHigh, vpBarVol, dayLowCurr, dayHighCurr, vpBins, vaPct)
+    if not na(p)
+        prevPOC := p
+        prevVAH := vh
+        prevVAL := vl
+    array.clear(vpBarLow)
+    array.clear(vpBarHigh)
+    array.clear(vpBarVol)
+    dayLowCurr  := low
+    dayHighCurr := high
+else
+    dayLowCurr  := na(dayLowCurr)  ? low  : math.min(dayLowCurr, low)
+    dayHighCurr := na(dayHighCurr) ? high : math.max(dayHighCurr, high)
+
+array.push(vpBarLow, low)
+array.push(vpBarHigh, high)
+array.push(vpBarVol, volume)
+
+plot(showVP ? prevPOC : na, "Prev Day POC", color=colPOC, linewidth=2, style=plot.style_stepline)
+plot(showVP ? prevVAH : na, "Prev Day VAH", color=colVA,  linewidth=1, style=plot.style_stepline)
+plot(showVP ? prevVAL : na, "Prev Day VAL", color=colVA,  linewidth=1, style=plot.style_stepline)
+
+// Right-side Key Level Labels
+var array<label> klLabels = array.new<label>()
+
+f_addLabel(int _x, float _y, string _txt, color _c) =>
+    if not na(_y)
+        label _l = label.new(_x, _y, _txt + " " + str.tostring(_y, format.mintick), style=label.style_label_left, color=color.new(_c, 20), textcolor=color.white, size=size.tiny)
+        array.push(klLabels, _l)
+
+if barstate.islast and showLineLabels
+    while array.size(klLabels) > 0
+        label.delete(array.pop(klLabels))
+    int _lx = bar_index + labelOffset
+    if showPD
+        f_addLabel(_lx, pdh, "PDH", colPD)
+        f_addLabel(_lx, pdl, "PDL", colPD)
+    if showOpen
+        f_addLabel(_lx, dailyOpen, "DO 18:00", colDO)
+        f_addLabel(_lx, midnightOpen, "MO 00:00", colMO)
+    if showSess
+        f_addLabel(_lx, asiaHigh, "Asia H", colAsia)
+        f_addLabel(_lx, asiaLow,  "Asia L", colAsia)
+        f_addLabel(_lx, lonHigh,  "Lon H",  colLon)
+        f_addLabel(_lx, lonLow,   "Lon L",  colLon)
+    if showVP
+        f_addLabel(_lx, prevPOC, "pPOC", colPOC)
+        f_addLabel(_lx, prevVAH, "pVAH", colVA)
+        f_addLabel(_lx, prevVAL, "pVAL", colVA)
+
+// =============================================================================
+// 6. ICT 9 & 15 EMA TREND & CROSSOVERS
+// =============================================================================
+
+float emaFast = ta.ema(close, emaFastLen)
+float emaSlow = ta.ema(close, emaSlowLen)
+float atrVal  = ta.atr(14)
+
+plot(emaFast, "9 EMA",  color=colEmaFast, linewidth=2)
+plot(emaSlow, "15 EMA", color=colEmaSlow, linewidth=2)
+
+bool emaBullCross = ta.crossover(emaFast, emaSlow)
+bool emaBearCross = ta.crossunder(emaFast, emaSlow)
+
+plotshape(showCross and emaBullCross, "EMA Bull Cross", shape.circle, location.belowbar, color=colEmaFast, size=size.tiny)
+plotshape(showCross and emaBearCross, "EMA Bear Cross", shape.circle, location.abovebar, color=colEmaSlow, size=size.tiny)
+
+// =============================================================================
+// 7. SWING STRUCTURE, LIQUIDITY SWEEPS, MSS / BOS, OB & FVG
+// =============================================================================
+
+float ph = ta.pivothigh(high, pivotLen, pivotLen)
+float pl = ta.pivotlow(low, pivotLen, pivotLen)
+
+var float lastSH    = na
+var int   lastSHBar = na
+var float lastSL    = na
+var int   lastSLBar = na
+
+if not na(ph)
+    lastSH    := ph
+    lastSHBar := bar_index - pivotLen
+
+if not na(pl)
+    lastSL    := pl
+    lastSLBar := bar_index - pivotLen
+
+// Liquidity Sweep checks (Key Levels + Swing High/Low)
+bool sweepPDH    = not na(pdh) and high > pdh and close < pdh
+bool sweepAsiaH  = not inAsia and not na(asiaHigh) and high > asiaHigh and close < asiaHigh
+bool sweepLonH   = not inLondon and not na(lonHigh) and high > lonHigh and close < lonHigh
+bool sweepSwingH = not reqKLSweep and not na(lastSH) and high > lastSH and close < lastSH and bar_index > lastSHBar
+
+bool sweepPDL    = not na(pdl) and low < pdl and close > pdl
+bool sweepAsiaL  = not inAsia and not na(asiaLow) and low < asiaLow and close > asiaLow
+bool sweepLonL   = not inLondon and not na(lonLow) and low < lonLow and close > lonLow
+bool sweepSwingL = not reqKLSweep and not na(lastSL) and low < lastSL and close > lastSL and bar_index > lastSLBar
+
+bool bearSweep = barstate.isconfirmed and (sweepPDH or sweepAsiaH or sweepLonH or sweepSwingH)
+bool bullSweep = barstate.isconfirmed and (sweepPDL or sweepAsiaL or sweepLonL or sweepSwingL)
+
+string bearSweepSrc = sweepPDH ? "PDH" : sweepLonH ? "Lon H" : sweepAsiaH ? "Asia H" : "Swing H"
+string bullSweepSrc = sweepPDL ? "PDL" : sweepLonL ? "Lon L" : sweepAsiaL ? "Asia L" : "Swing L"
+
+// Setup State Machine
+// 0 = IDLE | -1 = BEAR SWEEP | -2 = BEAR MSS ARMED | 1 = BULL SWEEP | 2 = BULL MSS ARMED
+var int    setupState  = 0
+var int    setupBar    = na
+var float  sweepExt    = na
+var string sweptName   = "—"
+var float  mssLevel    = na
+var float  obHigh      = na
+var float  obLow       = na
+
+var array<box> obBoxes  = array.new<box>()
+var array<box> fvgBoxes = array.new<box>()
+
+f_pushBox(array<box> _arr, box _b, int _max) =>
+    array.push(_arr, _b)
+    if array.size(_arr) > _max
+        box.delete(array.shift(_arr))
+
+// Bearish Sweep trigger
+if bearSweep
+    setupState := -1
+    setupBar   := bar_index
+    sweepExt   := high
+    sweptName  := bearSweepSrc
+    mssLevel   := lastSL
+    if showSweeps
+        label.new(bar_index, high, "SWEEP\n" + bearSweepSrc, style=label.style_label_down, color=color.new(#EF4444, 15), textcolor=color.white, size=size.tiny)
+
+// Bullish Sweep trigger
+if bullSweep
+    setupState := 1
+    setupBar   := bar_index
+    sweepExt   := low
+    sweptName  := bullSweepSrc
+    mssLevel   := lastSH
+    if showSweeps
+        label.new(bar_index, low, "SWEEP\n" + bullSweepSrc, style=label.style_label_up, color=color.new(#10B981, 15), textcolor=color.white, size=size.tiny)
+
+// Expire stale setups
+if setupState != 0 and (bar_index - setupBar > setupWindow)
+    setupState := 0
+    sweptName  := "—"
+
+// Market Structure Shift (MSS / BOS) + Order Block
+bool bearMSS = barstate.isconfirmed and setupState == -1 and not na(mssLevel) and close < mssLevel
+bool bullMSS = barstate.isconfirmed and setupState == 1  and not na(mssLevel) and close > mssLevel
+
+if bearMSS
+    setupState := -2
+    if showMSS
+        line.new(setupBar, mssLevel, bar_index, mssLevel, color=color.new(#EF4444, 0), width=1, style=line.style_dashed)
+        label.new(bar_index, mssLevel, "MSS", style=label.style_label_up, color=color.new(#EF4444, 100), textcolor=#FCA5A5, size=size.tiny)
+    // Locate last bullish candle before displacement (Bearish OB)
+    float _bh = high
+    float _bl = low
+    int   _bx = bar_index
+    for i = 1 to obLookback
+        if close[i] > open[i]
+            _bh := high[i]
+            _bl := low[i]
+            _bx := bar_index - i
+            break
+    obHigh := math.max(sweepExt, _bh)
+    obLow  := _bl
+    if showOB
+        box _b = box.new(_bx, _bh, bar_index + rrExtend, _bl, border_color=color.new(#EC4899, 20), bgcolor=color.new(#EC4899, 82), text="BEAR OB", text_color=#FCE7F3, text_size=size.tiny, text_halign=text.align_right)
+        f_pushBox(obBoxes, _b, maxBoxes)
+
+if bullMSS
+    setupState := 2
+    if showMSS
+        line.new(setupBar, mssLevel, bar_index, mssLevel, color=color.new(#10B981, 0), width=1, style=line.style_dashed)
+        label.new(bar_index, mssLevel, "MSS", style=label.style_label_down, color=color.new(#10B981, 100), textcolor=#6EE7B7, size=size.tiny)
+    // Locate last bearish candle before displacement (Bullish OB)
+    float _bh = high
+    float _bl = low
+    int   _bx = bar_index
+    for i = 1 to obLookback
+        if close[i] < open[i]
+            _bh := high[i]
+            _bl := low[i]
+            _bx := bar_index - i
+            break
+    obHigh := _bh
+    obLow  := math.min(sweepExt, _bl)
+    if showOB
+        box _b = box.new(_bx, _bh, bar_index + rrExtend, _bl, border_color=color.new(#10B981, 20), bgcolor=color.new(#10B981, 82), text="BULL OB", text_color=#D1FAE5, text_size=size.tiny, text_halign=text.align_right)
+        f_pushBox(obBoxes, _b, maxBoxes)
+
+// Fair Value Gaps (FVG)
+bool bearFVG = barstate.isconfirmed and high < low[2]
+bool bullFVG = barstate.isconfirmed and low > high[2]
+
+if showFVG and bearFVG and setupState < 0
+    box _fb = box.new(bar_index - 2, low[2], bar_index + rrExtend, high, border_color=color.new(#F97316, 40), bgcolor=color.new(#F97316, 86), text="FVG", text_color=#FED7AA, text_size=size.tiny, text_halign=text.align_right)
+    f_pushBox(fvgBoxes, _fb, maxBoxes)
+
+if showFVG and bullFVG and setupState > 0
+    box _fb = box.new(bar_index - 2, low, bar_index + rrExtend, high[2], border_color=color.new(#38BDF8, 40), bgcolor=color.new(#38BDF8, 86), text="FVG", text_color=#BAE6FD, text_size=size.tiny, text_halign=text.align_right)
+    f_pushBox(fvgBoxes, _fb, maxBoxes)
+
+// =============================================================================
+// 8. OPTIMAL ENTRY (9/15 EMA RETEST) & 1:4 RISK-REWARD TRACKER
+// =============================================================================
+
+float emaZoneTop = math.max(emaFast, emaSlow)
+float emaZoneBot = math.min(emaFast, emaSlow)
+
+var int   tradeDir   = 0    // 0 = FLAT | 1 = LONG | -1 = SHORT
+var float entryPrice = na
+var float slPrice    = na
+var float tpPrice    = na
+var box   slBoxCurr  = na
+var box   tpBoxCurr  = na
+var line  entLine    = na
+var int   tpCount    = 0
+var int   slCount    = 0
+
+bool shortEntry = barstate.isconfirmed and tradeDir == 0 and setupState == -2 and emaFast < emaSlow and high >= emaZoneBot and close < emaFast and close < open
+bool longEntry  = barstate.isconfirmed and tradeDir == 0 and setupState == 2  and emaFast > emaSlow and low  <= emaZoneTop and close > emaFast and close > open
+
+if shortEntry
+    float _sl = math.max(nz(obHigh, high), high) + atrVal * slAtrBuf
+    float _risk = _sl - close
+    if _risk > syminfo.mintick * 2
+        tradeDir   := -1
+        setupState := 0
+        entryPrice := close
+        slPrice    := _sl
+        tpPrice    := close - _risk * rrRatio
+        if showRRBox
+            entLine   := line.new(bar_index, entryPrice, bar_index + rrExtend, entryPrice, color=color.new(#22C55E, 0), width=2)
+            slBoxCurr := box.new(bar_index, slPrice, bar_index + rrExtend, entryPrice, border_color=color.new(#EF4444, 30), bgcolor=color.new(#EF4444, 80), text="SL (1R)", text_color=#FECACA, text_size=size.tiny, text_halign=text.align_right)
+            tpBoxCurr := box.new(bar_index, entryPrice, bar_index + rrExtend, tpPrice, border_color=color.new(#22C55E, 30), bgcolor=color.new(#22C55E, 80), text="TP (1:" + str.tostring(rrRatio, "#.#") + ")", text_color=#BBF7D0, text_size=size.tiny, text_halign=text.align_right)
+        label.new(bar_index, high, "SELL\n(" + sweptName + ")", style=label.style_label_down, color=color.new(#DC2626, 0), textcolor=color.white, size=size.small)
+
+if longEntry
+    float _sl = math.min(nz(obLow, low), low) - atrVal * slAtrBuf
+    float _risk = close - _sl
+    if _risk > syminfo.mintick * 2
+        tradeDir   := 1
+        setupState := 0
+        entryPrice := close
+        slPrice    := _sl
+        tpPrice    := close + _risk * rrRatio
+        if showRRBox
+            entLine   := line.new(bar_index, entryPrice, bar_index + rrExtend, entryPrice, color=color.new(#22C55E, 0), width=2)
+            slBoxCurr := box.new(bar_index, entryPrice, bar_index + rrExtend, slPrice, border_color=color.new(#EF4444, 30), bgcolor=color.new(#EF4444, 80), text="SL (1R)", text_color=#FECACA, text_size=size.tiny, text_halign=text.align_right)
+            tpBoxCurr := box.new(bar_index, tpPrice, bar_index + rrExtend, entryPrice, border_color=color.new(#22C55E, 30), bgcolor=color.new(#22C55E, 80), text="TP (1:" + str.tostring(rrRatio, "#.#") + ")", text_color=#BBF7D0, text_size=size.tiny, text_halign=text.align_right)
+        label.new(bar_index, low, "BUY\n(" + sweptName + ")", style=label.style_label_up, color=color.new(#16A34A, 0), textcolor=color.white, size=size.small)
+
+// Monitor active trade for TP / SL
+bool tpHit = false
+bool slHit = false
+
+if tradeDir == -1
+    if showRRBox and not na(entLine)
+        line.set_x2(entLine, bar_index)
+        box.set_right(slBoxCurr, bar_index)
+        box.set_right(tpBoxCurr, bar_index)
+    if high >= slPrice
+        slHit    := true
+        slCount  += 1
+        tradeDir := 0
+        label.new(bar_index, slPrice, "SL HIT", style=label.style_label_down, color=color.new(#EF4444, 10), textcolor=color.white, size=size.tiny)
+    else if low <= tpPrice
+        tpHit    := true
+        tpCount  += 1
+        tradeDir := 0
+        label.new(bar_index, tpPrice, "TP REACHED (1:" + str.tostring(rrRatio, "#.#") + ")", style=label.style_label_up, color=color.new(#16A34A, 10), textcolor=color.white, size=size.tiny)
+
+if tradeDir == 1
+    if showRRBox and not na(entLine)
+        line.set_x2(entLine, bar_index)
+        box.set_right(slBoxCurr, bar_index)
+        box.set_right(tpBoxCurr, bar_index)
+    if low <= slPrice
+        slHit    := true
+        slCount  += 1
+        tradeDir := 0
+        label.new(bar_index, slPrice, "SL HIT", style=label.style_label_up, color=color.new(#EF4444, 10), textcolor=color.white, size=size.tiny)
+    else if high >= tpPrice
+        tpHit    := true
+        tpCount  += 1
+        tradeDir := 0
+        label.new(bar_index, tpPrice, "TP REACHED (1:" + str.tostring(rrRatio, "#.#") + ")", style=label.style_label_down, color=color.new(#16A34A, 10), textcolor=color.white, size=size.tiny)
+
+// =============================================================================
+// 9. ALERTS
+// =============================================================================
+
+alertcondition(bearSweep,  title="Bearish Liquidity Sweep", message="Bearish Sweep on {{ticker}} ({{interval}})")
+alertcondition(bullSweep,  title="Bullish Liquidity Sweep", message="Bullish Sweep on {{ticker}} ({{interval}})")
+alertcondition(bearMSS,    title="Bearish MSS / BOS",       message="Bearish MSS on {{ticker}} ({{interval}})")
+alertcondition(bullMSS,    title="Bullish MSS / BOS",       message="Bullish MSS on {{ticker}} ({{interval}})")
+alertcondition(shortEntry, title="ICT 9/15 SHORT Entry",    message="SHORT Entry on {{ticker}} ({{interval}}) at {{close}}")
+alertcondition(longEntry,  title="ICT 9/15 LONG Entry",     message="LONG Entry on {{ticker}} ({{interval}}) at {{close}}")
+alertcondition(tpHit,      title="Take Profit Reached",     message="TP Reached on {{ticker}} ({{interval}})")
+alertcondition(slHit,      title="Stop Loss Hit",           message="SL Hit on {{ticker}} ({{interval}})")
+
+if shortEntry
+    alert("GKL+ICT9 SHORT | " + syminfo.ticker + " " + timeframe.period + " | Swept: " + sweptName + " | Entry: " + str.tostring(entryPrice, format.mintick) + " | SL: " + str.tostring(slPrice, format.mintick) + " | TP: " + str.tostring(tpPrice, format.mintick), alert.freq_once_per_bar_close)
+
+if longEntry
+    alert("GKL+ICT9 LONG | " + syminfo.ticker + " " + timeframe.period + " | Swept: " + sweptName + " | Entry: " + str.tostring(entryPrice, format.mintick) + " | SL: " + str.tostring(slPrice, format.mintick) + " | TP: " + str.tostring(tpPrice, format.mintick), alert.freq_once_per_bar_close)
+
+// =============================================================================
+// 10. BOTTOM-RIGHT DASHBOARD
+// =============================================================================
+
+array<float>  klPrices = array.from(pdh, pdl, dailyOpen, midnightOpen, asiaHigh, asiaLow, lonHigh, lonLow, prevPOC, prevVAH, prevVAL)
+array<string> klNames  = array.from("PDH", "PDL", "DO 18:00", "MO 00:00", "Asia H", "Asia L", "Lon H", "Lon L", "pPOC", "pVAH", "pVAL")
+
+string aboveName  = "—"
+float  abovePrice = na
+string belowName  = "—"
+float  belowPrice = na
+
+for i = 0 to array.size(klPrices) - 1
+    float  _p = array.get(klPrices, i)
+    string _n = array.get(klNames, i)
+    if not na(_p)
+        if _p > close and (na(abovePrice) or _p < abovePrice)
+            abovePrice := _p
+            aboveName  := _n
+        if _p < close and (na(belowPrice) or _p > belowPrice)
+            belowPrice := _p
+            belowName  := _n
+
+f_tblSize(string _s) =>
+    switch _s
+        "tiny"   => size.tiny
+        "normal" => size.normal
+        => size.small
+
+var table dash = table.new(position.bottom_right, 2, 8, bgcolor=color.new(#0F172A, 15), border_color=color.new(#334155, 0), border_width=1, frame_color=color.new(#475569, 0), frame_width=1)
+
+if barstate.islast and showDash
+    string _sz       = f_tblSize(dashSize)
+    string _sessName = inNY ? "New York" : inLondon ? "London" : inAsia ? "Asia" : "Off-Hours"
+    color  _sessCol  = inNY ? color.new(#F59E0B, 25) : inLondon ? color.new(#EC4899, 25) : inAsia ? color.new(#10B981, 25) : color.new(#475569, 35)
+    bool   _emaBull  = emaFast > emaSlow
+    string _emaTxt   = _emaBull ? "9 > 15 (BULL)" : "9 < 15 (BEAR)"
+    color  _emaCol   = _emaBull ? color.new(#16A34A, 25) : color.new(#DC2626, 25)
+
+    string _stTxt = switch setupState
+        -1 => "BEAR SWEEP"
+        -2 => "BEAR MSS ARMED"
+        1  => "BULL SWEEP"
+        2  => "BULL MSS ARMED"
+        => tradeDir == 1 ? "IN LONG" : tradeDir == -1 ? "IN SHORT" : "IDLE"
+
+    color _stCol = setupState < 0 or tradeDir == -1 ? color.new(#DC2626, 20) : setupState > 0 or tradeDir == 1 ? color.new(#16A34A, 20) : color.new(#475569, 30)
+
+    table.cell(dash, 0, 0, "GKL + ICT 9/15", bgcolor=color.new(#1E293B, 0), text_color=#FBBF24, text_size=_sz, text_halign=text.align_left)
+    table.cell(dash, 1, 0, "1:" + str.tostring(rrRatio, "#.#") + " R:R", bgcolor=color.new(#1E293B, 0), text_color=color.white, text_size=_sz, text_halign=text.align_right)
+
+    table.cell(dash, 0, 1, "Session", text_color=#CBD5E1, text_size=_sz, text_halign=text.align_left)
+    table.cell(dash, 1, 1, _sessName, bgcolor=_sessCol, text_color=color.white, text_size=_sz, text_halign=text.align_center)
+
+    table.cell(dash, 0, 2, "EMA Bias", text_color=#CBD5E1, text_size=_sz, text_halign=text.align_left)
+    table.cell(dash, 1, 2, _emaTxt, bgcolor=_emaCol, text_color=color.white, text_size=_sz, text_halign=text.align_center)
+
+    table.cell(dash, 0, 3, "Setup", text_color=#CBD5E1, text_size=_sz, text_halign=text.align_left)
+    table.cell(dash, 1, 3, _stTxt, bgcolor=_stCol, text_color=color.white, text_size=_sz, text_halign=text.align_center)
+
+    table.cell(dash, 0, 4, "Last Sweep", text_color=#CBD5E1, text_size=_sz, text_halign=text.align_left)
+    table.cell(dash, 1, 4, sweptName, text_color=color.white, text_size=_sz, text_halign=text.align_right)
+
+    string _abvTxt = na(abovePrice) ? "—" : aboveName + " (" + str.tostring(abovePrice - close, "#.00") + ")"
+    string _blwTxt = na(belowPrice) ? "—" : belowName + " (-" + str.tostring(close - belowPrice, "#.00") + ")"
+    table.cell(dash, 0, 5, "Above", text_color=#CBD5E1, text_size=_sz, text_halign=text.align_left)
+    table.cell(dash, 1, 5, _abvTxt, text_color=#FCA5A5, text_size=_sz, text_halign=text.align_right)
+
+    table.cell(dash, 0, 6, "Below", text_color=#CBD5E1, text_size=_sz, text_halign=text.align_left)
+    table.cell(dash, 1, 6, _blwTxt, text_color=#93C5FD, text_size=_sz, text_halign=text.align_right)
+
+    table.cell(dash, 0, 7, "TP / SL", text_color=#CBD5E1, text_size=_sz, text_halign=text.align_left)
+    table.cell(dash, 1, 7, str.tostring(tpCount) + " / " + str.tostring(slCount), text_color=#FBBF24, text_size=_sz, text_halign=text.align_right)
